@@ -15,8 +15,8 @@ import paho.mqtt.client as mqtt
 #        MQTT setup
 # ---------------------------
 
-broker = "119.59.99.155"
-port = 8883
+broker = os.getenv("MQTT_BROKER", "119.59.99.155")
+port = int(os.getenv("MQTT_PORT", "8883"))
 
 def on_connect(client, userdata, flags, rc):
     if rc == 0:
