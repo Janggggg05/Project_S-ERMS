@@ -1,0 +1,689 @@
+[
+    {
+        "id": "09f476df938f4422",
+        "type": "tab",
+        "label": "Project_IOT",
+        "disabled": false,
+        "info": "",
+        "env": []
+    },
+    {
+        "id": "09a54404d4ce865d",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B01/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 220,
+        "wires": [
+            [
+                "52dde1204dd535a9"
+            ]
+        ]
+    },
+    {
+        "id": "3b9a7ab06d014f45",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B02/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 280,
+        "wires": [
+            [
+                "52dde1204dd535a9"
+            ]
+        ]
+    },
+    {
+        "id": "53eea1595e51522e",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B03/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 340,
+        "wires": [
+            [
+                "52dde1204dd535a9"
+            ]
+        ]
+    },
+    {
+        "id": "19e1520d492b2ae7",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B04/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 200,
+        "y": 400,
+        "wires": [
+            [
+                "52dde1204dd535a9"
+            ]
+        ]
+    },
+    {
+        "id": "9d546930ddecc7d8",
+        "type": "mysql",
+        "z": "09f476df938f4422",
+        "mydb": "12de1220a4b529ab",
+        "name": "ER Data",
+        "x": 640,
+        "y": 300,
+        "wires": [
+            [
+                "7e0b9a63a43708e1"
+            ]
+        ]
+    },
+    {
+        "id": "7e0b9a63a43708e1",
+        "type": "debug",
+        "z": "09f476df938f4422",
+        "name": "debug 1",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 820,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "52dde1204dd535a9",
+        "type": "function",
+        "z": "09f476df938f4422",
+        "name": "Decision",
+        "func": "let p = msg.payload;\nlet bed = p.Bed_ID;\n\nlet lastTs = context.get(\"lastTs_\" + bed);\nif (lastTs === p.Timestamp) {\n  return null;\n}\ncontext.set(\"lastTs_\" + bed, p.Timestamp);\n\nlet patient_id = p.patient ? p.patient.patient_id : null;\n\nlet ts = p.Timestamp.split('.')[0];\n\nmsg.topic = `\nINSERT INTO er_data.patient_vitals\n(bed_id, patient_id, profile, state, heart_rate, spo2, temperature, ts)\nVALUES (\n  '${p.Bed_ID}',\n  ${patient_id ? `'${patient_id}'` : 'NULL'},\n  '${p.Profile}',\n  '${p.State}',\n  ${p.Heart_rate},\n  ${p.SPO2},\n  ${p.Temperature},\n  STR_TO_DATE('${ts}', '%Y-%m-%dT%H:%i:%s')\n);\n`;\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 460,
+        "y": 300,
+        "wires": [
+            [
+                "9d546930ddecc7d8"
+            ]
+        ]
+    },
+    {
+        "id": "ef9045927bfd5f82",
+        "type": "mqtt out",
+        "z": "09f476df938f4422",
+        "name": "BED1 DATA",
+        "topic": "v1/devices/me/telemetry",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "5a62e7311a9cb014",
+        "x": 670,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "05962101d8ee5aa1",
+        "type": "function",
+        "z": "09f476df938f4422",
+        "name": "Control",
+        "func": "\nif (!msg.payload || !msg.payload.Bed_ID || !msg.payload.State) {\n    return null;\n}\n\nconst bed = msg.payload.Bed_ID;\nconst state = msg.payload.State;\n\nlet cmd = null;\n\nif (state === \"stable\") {\n    cmd = \"normal\";\n}\nelse if (state === \"deteriorate\") {\n    cmd = \"monitor\";\n}\nelse if (state === \"critical\") {\n    cmd = \"alarm\";\n}\nelse {\n    return null;\n}\n\nconst key = `last_state_${bed}`;\nconst lastState = context.get(key);\n\nif (lastState === state) {\n    return null;\n}\n\ncontext.set(key, state);\n\nmsg.topic = `hospital/er/bed/${bed}/control`;\nmsg.payload = cmd;\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 580,
+        "y": 820,
+        "wires": [
+            [
+                "c71062539b46251b",
+                "01c1444ef3ce3121",
+                "4bf86783febdb761",
+                "ac18bcf5dcc64b86",
+                "df465ab5d1aea9f7"
+            ]
+        ]
+    },
+    {
+        "id": "c71062539b46251b",
+        "type": "mqtt out",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B01/control",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "ef2dd3213989fa93",
+        "x": 840,
+        "y": 760,
+        "wires": []
+    },
+    {
+        "id": "01c1444ef3ce3121",
+        "type": "mqtt out",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B02/control",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "ef2dd3213989fa93",
+        "x": 840,
+        "y": 820,
+        "wires": []
+    },
+    {
+        "id": "4bf86783febdb761",
+        "type": "mqtt out",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B03/control",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "ef2dd3213989fa93",
+        "x": 840,
+        "y": 880,
+        "wires": []
+    },
+    {
+        "id": "ac18bcf5dcc64b86",
+        "type": "mqtt out",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B04/control",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "ef2dd3213989fa93",
+        "x": 840,
+        "y": 940,
+        "wires": []
+    },
+    {
+        "id": "2cffad80d6962623",
+        "type": "mqtt out",
+        "z": "09f476df938f4422",
+        "name": "BED2 DATA",
+        "topic": "v1/devices/me/telemetry",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "10e7eb6bc10cf2f4",
+        "x": 670,
+        "y": 560,
+        "wires": []
+    },
+    {
+        "id": "ec7c3f25a6883ceb",
+        "type": "mqtt out",
+        "z": "09f476df938f4422",
+        "name": "BED3 DATA",
+        "topic": "v1/devices/me/telemetry",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "8f43590f62b55b22",
+        "x": 670,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "83e9262b786d6f9b",
+        "type": "mqtt out",
+        "z": "09f476df938f4422",
+        "name": "BED4 DATA",
+        "topic": "v1/devices/me/telemetry",
+        "qos": "",
+        "retain": "",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "685440d75a6fd08c",
+        "x": 670,
+        "y": 680,
+        "wires": []
+    },
+    {
+        "id": "156e7873b59f123d",
+        "type": "function",
+        "z": "09f476df938f4422",
+        "name": " Status",
+        "func": "\nif (!msg.payload || !msg.payload.Bed_ID || !msg.payload.State) {\n    return null;\n}\n\nmsg.payload = {\n    Bed_ID: msg.payload.Bed_ID,\n    State: msg.payload.State\n};\n\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 410,
+        "y": 820,
+        "wires": [
+            [
+                "05962101d8ee5aa1"
+            ]
+        ]
+    },
+    {
+        "id": "b8453ec38fb4035f",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B01/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 340,
+        "y": 500,
+        "wires": [
+            [
+                "ef9045927bfd5f82"
+            ]
+        ]
+    },
+    {
+        "id": "992c641aee71856f",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B02/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 340,
+        "y": 560,
+        "wires": [
+            [
+                "2cffad80d6962623"
+            ]
+        ]
+    },
+    {
+        "id": "c73e67991d1cca08",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B03/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 340,
+        "y": 620,
+        "wires": [
+            [
+                "ec7c3f25a6883ceb"
+            ]
+        ]
+    },
+    {
+        "id": "87c78aabef5b1243",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B04/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 340,
+        "y": 680,
+        "wires": [
+            [
+                "83e9262b786d6f9b"
+            ]
+        ]
+    },
+    {
+        "id": "522f1df9508d3b29",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B01/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 180,
+        "y": 780,
+        "wires": [
+            [
+                "156e7873b59f123d"
+            ]
+        ]
+    },
+    {
+        "id": "b8ce46e9dae647ff",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B02/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 180,
+        "y": 840,
+        "wires": [
+            [
+                "156e7873b59f123d"
+            ]
+        ]
+    },
+    {
+        "id": "3e96c59bd695ebff",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B03/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 180,
+        "y": 900,
+        "wires": [
+            [
+                "156e7873b59f123d"
+            ]
+        ]
+    },
+    {
+        "id": "97a2e117f33d7d12",
+        "type": "mqtt in",
+        "z": "09f476df938f4422",
+        "name": "",
+        "topic": "hospital/er/bed/B04/vital",
+        "qos": "2",
+        "datatype": "auto-detect",
+        "broker": "ef2dd3213989fa93",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 180,
+        "y": 960,
+        "wires": [
+            [
+                "156e7873b59f123d"
+            ]
+        ]
+    },
+    {
+        "id": "df465ab5d1aea9f7",
+        "type": "debug",
+        "z": "09f476df938f4422",
+        "name": "debug 4",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 800,
+        "y": 1000,
+        "wires": []
+    },
+    {
+        "id": "ef2dd3213989fa93",
+        "type": "mqtt-broker",
+        "name": "",
+        "broker": "119.59.99.155",
+        "port": "8883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "12de1220a4b529ab",
+        "type": "MySQLdatabase",
+        "name": "ER DATA",
+        "host": "127.0.0.1",
+        "port": "3306",
+        "db": "er_data",
+        "tz": "",
+        "charset": "UTF8"
+    },
+    {
+        "id": "5a62e7311a9cb014",
+        "type": "mqtt-broker",
+        "name": "bed",
+        "broker": "119.59.99.155",
+        "port": "1883",
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "10e7eb6bc10cf2f4",
+        "type": "mqtt-broker",
+        "name": "bed2",
+        "broker": "119.59.99.155",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "8f43590f62b55b22",
+        "type": "mqtt-broker",
+        "name": "bad3",
+        "broker": "119.59.99.155",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "685440d75a6fd08c",
+        "type": "mqtt-broker",
+        "name": "bad4",
+        "broker": "119.59.99.155",
+        "port": 1883,
+        "clientid": "",
+        "autoConnect": true,
+        "usetls": false,
+        "protocolVersion": 4,
+        "keepalive": 60,
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthRetain": "false",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closeRetain": "false",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willRetain": "false",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "d6643facc2eb0563",
+        "type": "global-config",
+        "env": [],
+        "modules": {
+            "node-red-node-mysql": "2.0.0"
+        }
+    }
+]
