@@ -8,7 +8,7 @@ import random
 import os
 import sys
 import threading
-from datetime import datetime as dt
+from datetime import datetime as dt, timezone
 import paho.mqtt.client as mqtt
 
 # ---------------------------
@@ -60,7 +60,6 @@ last_heartbeat = time.time()
 hb_lock = threading.Lock()
 
 def watchdog():
-    global last_heartbeat
     while True:
         time.sleep(2)
         with hb_lock:
@@ -156,7 +155,7 @@ try:
                 "Heart_rate": round(v["hr"], 1),
                 "SPO2": round(v["spo2"], 1),
                 "Temperature": round(v["temp"], 1),
-                "Timestamp": dt.utcnow().isoformat()
+                "Timestamp": dt.now(timezone.utc).replace(tzinfo=None).isoformat()
             }
 
             client.publish(bed["topic"], json.dumps(payload), qos=1)
