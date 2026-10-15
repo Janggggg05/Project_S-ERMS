@@ -3,8 +3,8 @@
 #include <ArduinoJson.h>
 
 // ==================== WiFi ====================
-#define WIFI_STA_NAME "Janggggg"
-#define WIFI_STA_PASS "Janggggg_0505"
+#define WIFI_STA_NAME "YOUR_WIFI_SSID"      // ใส่ชื่อ WiFi ของคุณ
+#define WIFI_STA_PASS "YOUR_WIFI_PASSWORD"  // อย่า commit รหัสจริงขึ้น GitHub
 
 // ==================== MQTT ====================
 #define MQTT_SERVER   "119.59.99.155"
